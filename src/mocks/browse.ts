@@ -108,26 +108,65 @@ function layerFile(e: MockEntry, index: number): LayerFile {
 
 function layerEntry(l: MockLayer, index: number): LayerEntry {
   const size = l.entries.reduce((n, e) => n + 512 + Math.ceil(sizeOf(e) / 512) * 512, 1024);
-  return { index, digest: l.digest, mediaType: l.mediaType, size, title: l.title, archive: l.mediaType.endsWith("tar+gzip") ? "tar+gzip" : null };
+  return { index, digest: l.digest, mediaType: l.mediaType, size, title: l.title, archive: kindOf(l.mediaType, l.title) };
 }
 
-/** The layers of a format version: each tar layer of its manifest holds a README and a LICENSE
- * below <name>-<version>/; other layers are blobs. */
+const zipExtensions = [".zip", ".jar", ".war", ".ear", ".aar", ".whl", ".nupkg", ".snupkg", ".vsix"];
+
+/** The kind the server reads a layer as (kindOf of its internal/api): by the media type, then by
+ * the extension of the title; null for a blob. */
+export function kindOf(mediaType: string, title?: string): LayerEntry["archive"] {
+  const mt = mediaType.replace(/\+encrypted$/, "");
+  if (mt.endsWith("tar+gzip") || mt.endsWith(".tar.gzip")) return "tar+gzip";
+  if (mt.endsWith("tar+zstd")) return "tar+zstd";
+  if (mt.endsWith(".tar") || mt.endsWith("+tar") || mt === "application/x-tar") return "tar";
+  if (mt.endsWith("+zip") || mt.endsWith(".zip") || mt === "application/zip" || mt === "application/java-archive") return "zip";
+  const t = (title ?? "").toLowerCase();
+  if (t.endsWith(".tar.gz") || t.endsWith(".tgz")) return "tar+gzip";
+  if (t.endsWith(".tar.zst") || t.endsWith(".tzst")) return "tar+zstd";
+  if (t.endsWith(".tar")) return "tar";
+  if (zipExtensions.some((ext) => t.endsWith(ext))) return "zip";
+  return null;
+}
+
+/** The entries of a format version's layer, by the kind it is read as: a tar holds a README and a
+ * LICENSE below <name>-<version>/; a wheel its module and its dist-info; a jar its manifest and a
+ * class; another zip a README. A blob has none. */
+function entriesOf(kind: LayerEntry["archive"], title: string, name: string, version: string): MockEntry[] {
+  const dir = `${name.replaceAll("/", "-").replace(/^@/, "")}-${version}`;
+  const mod = name.replace(/^@/, "").replaceAll(/[-/.]/g, "_").toLowerCase();
+  if (kind === null) return [];
+  if (kind !== "zip") {
+    return [
+      { path: `${dir}/`, type: "dir" },
+      { path: `${dir}/README.md`, type: "file", data: `# ${name}\n\nVersion ${version}.\n` },
+      { path: `${dir}/LICENSE`, type: "file", data: "Apache License 2.0\n" },
+    ];
+  }
+  if (title.endsWith(".whl")) {
+    return [
+      { path: `${mod}/__init__.py`, type: "file", data: `__version__ = "${version}"\n` },
+      { path: `${mod}-${version}.dist-info/METADATA`, type: "file", data: `Metadata-Version: 2.1\nName: ${name}\nVersion: ${version}\n` },
+      { path: `${mod}-${version}.dist-info/RECORD`, type: "file", data: `${mod}/__init__.py,,\n` },
+    ];
+  }
+  if (/\.(jar|war|ear|aar)$/.test(title)) {
+    return [
+      { path: "META-INF/", type: "dir" },
+      { path: "META-INF/MANIFEST.MF", type: "file", data: `Manifest-Version: 1.0\nImplementation-Version: ${version}\n` },
+      { path: `${mod.replaceAll("_", "/")}/App.class`, type: "file", data: "\u00ca\u00fe\u00ba\u00be" },
+    ];
+  }
+  return [{ path: "README.md", type: "file", data: `# ${name} ${version}\n` }];
+}
+
+/** The layers of a format version, each with the entries of entriesOf. */
 function formatLayers(m: ManifestList["manifests"][number], name: string, version: string): MockLayer[] {
   const manifest = m.manifest as { layers?: { digest: string; mediaType: string; annotations?: Record<string, string> }[] };
-  const dir = `${name.replaceAll("/", "-").replace(/^@/, "")}-${version}`;
-  return (manifest.layers ?? []).map((l) => ({
-    digest: l.digest,
-    mediaType: l.mediaType,
-    title: l.annotations?.["org.opencontainers.image.title"],
-    entries: /tar\+gzip$|\.tgz$|\.tar\.gz$/.test(l.mediaType + " " + (l.annotations?.["org.opencontainers.image.title"] ?? ""))
-      ? [
-          { path: `${dir}/`, type: "dir" },
-          { path: `${dir}/README.md`, type: "file", data: `# ${name}\n\nVersion ${version}.\n` },
-          { path: `${dir}/LICENSE`, type: "file", data: "Apache License 2.0\n" },
-        ]
-      : [],
-  }));
+  return (manifest.layers ?? []).map((l) => {
+    const title = l.annotations?.["org.opencontainers.image.title"];
+    return { digest: l.digest, mediaType: l.mediaType, title, entries: entriesOf(kindOf(l.mediaType, title), (title ?? "").toLowerCase(), name, version) };
+  });
 }
 
 /** Where a browsing request is: the layers of its manifest, or the index's manifests. */
