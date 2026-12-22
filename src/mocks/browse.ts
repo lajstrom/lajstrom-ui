@@ -73,7 +73,7 @@ const webIndex = mockDigest("web index");
 /** The images of the mock: repo name, path and tag. */
 function imageOf(repo: string, path: string, ref: string): "manifest" | "index" | null {
   if (repo !== "internal" || path !== "acme/web") return null;
-  if (ref === "1.4.0" || ref === "latest" || ref === webManifest) return "manifest";
+  if (ref === "1.4.0" || ref === "latest" || ref === "big" || ref === webManifest) return "manifest";
   if (ref === "multi" || ref === webIndex) return "index";
   return null;
 }
@@ -170,7 +170,22 @@ function formatLayers(m: ManifestList["manifests"][number], name: string, versio
 }
 
 /** Where a browsing request is: the layers of its manifest, or the index's manifests. */
-export type Browsed = { layers: MockLayer[]; list: LayerList } | { index: LayerList };
+export type Browsed = { layers: MockLayer[]; list: LayerList; big?: boolean } | { index: LayerList };
+
+/** How long the mock reads a layer of the image acme/web:big in the background, as the server
+ * reads one over browse.syncSize: its tables of contents answer 202 until then. */
+export const BIG_READ_MS = 4000;
+
+const firstAsked = new Map<string, number>();
+
+/** The seconds left before the table of contents of key is read, the first request for it starting
+ * the read; null once it is. */
+export function stillReading(key: string, now = Date.now()): number | null {
+  const since = firstAsked.get(key) ?? now;
+  firstAsked.set(key, since);
+  const left = since + BIG_READ_MS - now;
+  return left > 0 ? Math.ceil(left / 1000) : null;
+}
 
 export function browse(
   format: string,
@@ -202,6 +217,7 @@ export function browse(
     }
     return {
       layers: webLayers,
+      big: version === "big",
       list: {
         variant: kind === "index" ? platform! : "",
         digest: webManifest,

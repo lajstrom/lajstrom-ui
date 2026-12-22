@@ -56,8 +56,10 @@ describe("public/openapi.yaml against the mock", () => {
         .map(([m]) => `${m} ${path}`),
     );
     expect(proposed.filter((op) => !mockOps.has(op))).toEqual([]);
-    // The merge marks what the proposal adds, an operation or a field.
-    expect(specText).toContain("x-lajstrom-status: proposed");
+    // The merge marks what the proposal adds, an operation or a field, and nothing when it adds
+    // nothing: the description of the demo's spec names the mark once.
+    const marks = specText.split("x-lajstrom-status: proposed").length - 1;
+    expect(marks > 1).toBe(/^(paths|components):/m.test(proposedText));
   });
 
   it("resolves every $ref", () => {

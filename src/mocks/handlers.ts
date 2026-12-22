@@ -313,6 +313,13 @@ function browseRoute(route: BrowseRoute): Resolver {
       if (route !== "archive") return fail(400, "INVALID", `platform: ${b.index.digest} is an image index; name one of linux/amd64, linux/arm64/v8`);
     }
     const layers = "layers" in b ? b.layers : [];
+    // acme/web:big: its tables of contents are read in the background for a while, as a layer over
+    // browse.syncSize is (202 with Retry-After).
+    const reads = ["layers/:digest/entries", "layers/:digest/file", "tree", "tree/file", "hidden"].includes(route);
+    if (reads && "big" in b && b.big) {
+      const left = browse.stillReading(`${repo.name}/${name}/${route === "tree" || route === "hidden" || route === "tree/file" ? "*" : (params.digest ?? "")}`);
+      if (left !== null) return HttpResponse.json({ state: "building" }, { status: 202, headers: { "Retry-After": String(left) } });
+    }
     const limit = Math.min(Number(sp.get("limit") ?? "100") || 100, 1000);
     const enc = new TextEncoder();
     const bytes = (text: string) =>

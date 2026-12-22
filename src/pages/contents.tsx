@@ -9,6 +9,7 @@ import { Archive, ArrowLeft, Download, EyeOff, FileArchive, FolderTree, Layers }
 import { useState, type ReactNode } from "react";
 
 import {
+  BuildingError,
   downloadArchive,
   downloadEntry,
   downloadLayer,
@@ -183,6 +184,19 @@ function OpenContents({
 }
 
 /** An error of a browsing route, named for what it means here. */
+/** What a view shows while its query waits: the server reading a large layer for the first time
+ * (a 202, which the query asks again for), or a skeleton. */
+function Pending({ reason }: { reason: unknown }) {
+  if (reason instanceof BuildingError) {
+    return (
+      <EmptyState icon={<Layers />} title="Reading this layer for the first time">
+        It is large: the server reads it in the background, and this view loads when it is done.
+      </EmptyState>
+    );
+  }
+  return <Skeleton className="h-24" />;
+}
+
 function BrowseError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   if (error instanceof ApiError && error.status === 429) {
     return (
@@ -317,7 +331,7 @@ function EntriesView({
         <span className="font-mono text-xs">{layer ? `#${layer.index} ${layerName(layer)}` : shortDigest(digest)}</span>
       </div>
       {page.isPending ? (
-        <Skeleton className="h-24" />
+        <Pending reason={page.failureReason} />
       ) : page.isError ? (
         <BrowseError error={page.error} onRetry={() => void page.refetch()} />
       ) : (
@@ -377,7 +391,7 @@ function TreeView({
     <div className="space-y-2">
       <Input aria-label="Path starts with" placeholder="Path starts with…" defaultValue={prefix ?? ""} onChange={(e) => onPrefix(e.target.value)} className="max-w-sm font-mono" />
       {page.isPending ? (
-        <Skeleton className="h-24" />
+        <Pending reason={page.failureReason} />
       ) : page.isError ? (
         <BrowseError error={page.error} onRetry={() => void page.refetch()} />
       ) : (
@@ -424,7 +438,7 @@ function HiddenView({
   t, cursor, onCursor, busy, run, layers,
 }: { t: BrowseTarget; cursor: string | undefined; onCursor: (c: string | undefined) => void; layers: LayerEntry[] } & RunProps) {
   const page = useQuery(hiddenQuery(t, cursor));
-  if (page.isPending) return <Skeleton className="h-24" />;
+  if (page.isPending) return <Pending reason={page.failureReason} />;
   if (page.isError) return <BrowseError error={page.error} onRetry={() => void page.refetch()} />;
   if (page.data.hidden.length === 0 && !cursor) {
     return (
