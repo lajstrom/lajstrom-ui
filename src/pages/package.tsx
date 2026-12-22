@@ -24,6 +24,7 @@ import { variantShort } from "@/lib/variants";
 import { MetadataRows } from "./metadata";
 import { useWithheld, type Withheld } from "./requirements";
 import { derivePackage, groupVersions, latestByPointer, packageCrumbs, type PackageInfo, type VersionGroup } from "./package-model";
+import { ImagePage, OpenImageCard } from "./image";
 import { VersionPage } from "./version";
 import { deletes } from "./version-changes";
 import { DeleteVersionsDialog } from "./version-dialogs";
@@ -34,6 +35,14 @@ export function PackageRoute() {
   const i = _splat.indexOf("/-/");
   const name = i === -1 ? _splat : _splat.slice(0, i);
   const version = i === -1 ? null : _splat.slice(i + 3);
+  if (format === "oci") {
+    // An oci repo indexes no packages: an image is its repository path and a tag or a digest.
+    return version ? (
+      <ImagePage format={format} repoName={repo} name={name} version={version} />
+    ) : (
+      <OpenImageCard repo={{ format, name: repo }} path={name} />
+    );
+  }
   return version ? (
     <VersionPage format={format} repoName={repo} name={name} version={version} />
   ) : (
