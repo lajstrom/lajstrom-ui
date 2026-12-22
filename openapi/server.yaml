@@ -1,4 +1,4 @@
-# Vendored from lajstrom/lajstrom@4f7d3309cca56e93bfeb37c03fb831c80ae5c57f (v0.0.1-1254-g4f7d330), internal/api/openapi.yaml. Do not edit:
+# Vendored from lajstrom/lajstrom@69b9687c2c059caf7e44de4c4488bf4968d14933 (v0.0.1-1255-g69b9687), internal/api/openapi.yaml. Do not edit:
 # npm run update:openapi -- <ref> replaces it and regenerates public/openapi.yaml and src/api/openapi.gen.ts.
 openapi: 3.1.0
 info:
