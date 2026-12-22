@@ -35,6 +35,7 @@ import { formatSpec, snippetContext, type FormatSpec } from "@/lib/formats";
 import { variantShort } from "@/lib/variants";
 import { ociSnippets, referrerKinds } from "@/lib/formats/common";
 
+import { ContentsCard } from "./contents";
 import { MetadataRows } from "./metadata";
 import { latestByPointer, packageCrumbs } from "./package-model";
 import { useWithheld } from "./requirements";
@@ -194,6 +195,7 @@ export function VersionPage({ format, repoName, name, version }: Props) {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 space-y-4">
             <FilesCard view={view} spec={spec} repoName={repoName} pkgName={name} />
+            <ContentsCard target={{ format, repo: repoName, name, version, variant: view.variant }} />
             <UseCard repo={repo.data} view={view} spec={spec} pkgName={name} />
             <AttachmentsCard format={format} repoName={repoName} pkgName={name} view={view} />
             <MetadataCard view={view} spec={spec} />

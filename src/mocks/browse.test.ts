@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+
+import { browse, entryBytes, hiddenPage, merge, treePage } from "./browse";
+
+const noManifests = () => null;
+
+function web(ref = "1.4.0", platform: string | null = null) {
+  const b = browse("oci", "internal", "acme/web", ref, null, platform, noManifests);
+  if (!("layers" in b)) throw new Error("not an image manifest");
+  return b.layers;
+}
+
+describe("mock browsing", () => {
+  it("merges the image's layers as archive.Merge of the server does", () => {
+    const { tree, hidden } = merge(web());
+    expect(tree.map((e) => `${e.name}@${e.layer}`)).toEqual([
+      "app@1", "app/main@1", "bin@0", "bin/ash@0", "bin/busybox@0", "bin/sh@0", "etc@0", "etc/app.conf@2", "etc/os-release@0", "tmp@1",
+    ]);
+    expect(hidden.map((h) => `${h.path}@${h.layer}<-${h.hiddenBy}:${h.how}`)).toEqual([
+      "app/.env@1<-2:whiteout", "etc/app.conf@1<-2:replaced", "tmp/build.log@1<-2:opaque",
+    ]);
+  });
+  it("serves files by index or path, a hardlink's target, and refuses links", () => {
+    const layers = web();
+    expect(entryBytes(layers, layers[1]!.digest, null, "app/.env")).toContain("STRIPE_KEY");
+    expect(entryBytes(layers, layers[0]!.digest, 5, null)).toBe("\u007fELF busybox"); // bin/ash, a hardlink
+    expect(entryBytes(layers, layers[0]!.digest, 4, null)).toMatchObject({ error: 409 });
+    expect(entryBytes(layers, layers[0]!.digest, 99, null)).toMatchObject({ error: 404 });
+  });
+  it("pages the tree by name and the hidden list", () => {
+    const layers = web();
+    const p1 = treePage(layers, null, null, 4);
+    const p2 = treePage(layers, null, p1.next ?? null, 4);
+    expect(p1.entries).toHaveLength(4);
+    expect(p2.entries[0]!.name).toBe("bin/busybox");
+    expect(treePage(layers, "etc/", null, 100).entries.map((e) => e.name)).toEqual(["etc/app.conf", "etc/os-release"]);
+    expect(hiddenPage(layers, null, 2).next).toBeDefined();
+  });
+  it("answers an index without a platform with its manifests, and one platform's manifest", () => {
+    expect(browse("oci", "internal", "acme/web", "multi", null, null, noManifests)).toHaveProperty("index");
+    expect(browse("oci", "internal", "acme/web", "multi", null, "linux/arm64", noManifests)).toHaveProperty("layers");
+    expect(browse("oci", "internal", "acme/web", "multi", null, "windows/amd64", noManifests)).toMatchObject({ error: 404 });
+    expect(browse("oci", "internal", "acme/other", "1.4.0", null, null, noManifests)).toMatchObject({ error: 404 });
+  });
+});

@@ -305,3 +305,15 @@ export type CIIssuer = Schemas["CIIssuer"];
 
 /** POST …/{name}/renew: the expiry asked, 180 days ahead when absent. */
 export type CIPolicyRenewal = Schemas["CIPolicyRenewal"];
+
+// Browsing what a version holds (#1446, ADR 0039 of the server): its layers, the files in them,
+// the merged view of an image and what it hides.
+export type LayerList = Schemas["LayerList"];
+export type LayerEntry = Schemas["LayerEntry"];
+export type PlatformEntry = Schemas["PlatformEntry"];
+export type EntryList = Schemas["EntryList"];
+export type LayerFile = Schemas["LayerFile"];
+export type TreeList = Schemas["TreeList"];
+export type TreeEntry = Schemas["TreeEntry"];
+export type HiddenList = Schemas["HiddenList"];
+export type HiddenEntry = Schemas["HiddenEntry"];

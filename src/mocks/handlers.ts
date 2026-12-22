@@ -11,6 +11,7 @@ import * as access from "./access";
 import * as approvals from "./approvals";
 import { bootstrapOpen, exchangeBootstrapToken } from "./bootstrap";
 import * as ci from "./ci";
+import * as browse from "./browse";
 import * as db from "./db";
 import { getCredential, getPersona, setPersona } from "./persona";
 import { changeReason, withReason } from "./reason";
@@ -293,6 +294,69 @@ const num = (v: string | null, fallback: number) => {
   return Number.isFinite(n) && n > 0 ? Math.min(n, 200) : fallback;
 };
 
+type BrowseRoute = "layers" | "layers/:digest" | "layers/:digest/entries" | "layers/:digest/file" | "tree" | "tree/file" | "hidden" | "archive";
+
+/** The answer of a browsing route of a version (#1446): the mock of src/mocks/browse.ts. */
+function browseRoute(route: BrowseRoute): Resolver {
+  return async ({ params, request }) => {
+    const repo = repoOr404(params);
+    if (repo instanceof Response) return repo;
+    const sp = new URL(request.url).searchParams;
+    const name = decode(params.name);
+    const version = decode(params.version);
+    const b = browse.browse(repo.format, repo.name, name, version, sp.get("variant"), sp.get("platform"), (variant) =>
+      db.getManifests(repo, name, version, variant),
+    );
+    if ("error" in b) return fail(b.error, b.error === 400 ? "INVALID" : "NOT_FOUND", b.message);
+    if ("index" in b) {
+      if (route === "layers") return HttpResponse.json(b.index);
+      if (route !== "archive") return fail(400, "INVALID", `platform: ${b.index.digest} is an image index; name one of linux/amd64, linux/arm64/v8`);
+    }
+    const layers = "layers" in b ? b.layers : [];
+    const limit = Math.min(Number(sp.get("limit") ?? "100") || 100, 1000);
+    const enc = new TextEncoder();
+    const bytes = (text: string) =>
+      new HttpResponse(enc.encode(text), { headers: { "Content-Type": "application/octet-stream", "Content-Disposition": 'attachment; filename="file"' } });
+    const digest = params.digest === undefined ? "" : decode(params.digest);
+    switch (route) {
+      case "layers":
+        return "layers" in b ? HttpResponse.json(b.list) : HttpResponse.json(b.index);
+      case "layers/:digest": {
+        const l = layers.find((x) => x.digest === digest);
+        if (!l) return fail(404, "NOT_FOUND", `the manifest has no layer ${digest}`);
+        const tar = browse.tarOf(l.entries.filter((e) => e.type === "file").map((e) => [e.path, enc.encode(e.data ?? "")]));
+        return new HttpResponse(tar, { headers: { "Content-Type": sp.get("decompress") === "true" ? "application/x-tar" : "application/octet-stream" } });
+      }
+      case "layers/:digest/entries": {
+        const page = browse.entries(layers, digest, sp.get("cursor"), limit);
+        return page ? HttpResponse.json(page) : fail(404, "NOT_FOUND", `the manifest has no layer ${digest}`);
+      }
+      case "layers/:digest/file": {
+        const entry = sp.get("entry");
+        const got = browse.entryBytes(layers, digest, entry === null ? null : Number(entry), sp.get("path"));
+        return typeof got === "string" ? bytes(got) : fail(got.error, got.error === 404 ? "NOT_FOUND" : "CONFLICT", got.message);
+      }
+      case "tree":
+        return HttpResponse.json(browse.treePage(layers, sp.get("prefix"), sp.get("cursor"), limit));
+      case "tree/file": {
+        const got = browse.treeBytes(layers, sp.get("path") ?? "");
+        return typeof got === "string" ? bytes(got) : fail(got.error, got.error === 404 ? "NOT_FOUND" : "CONFLICT", got.message);
+      }
+      case "hidden":
+        return HttpResponse.json(browse.hiddenPage(layers, sp.get("cursor"), limit));
+      case "archive": {
+        const top = "layers" in b ? b.list.digest : b.index.digest;
+        const index = { schemaVersion: 2, manifests: [{ digest: top, annotations: { "org.opencontainers.image.ref.name": version } }] };
+        const tar = browse.tarOf([
+          ["oci-layout", enc.encode('{"imageLayoutVersion":"1.0.0"}')],
+          ["index.json", enc.encode(JSON.stringify(index))],
+        ]);
+        return new HttpResponse(tar, { headers: { "Content-Type": "application/x-tar" } });
+      }
+    }
+  };
+}
+
 export const handlers = [
   get("*/api/v1/info", async () => {
     // An admin is told how many requests it could approve, whatever auth.approval says (rbac.md
@@ -460,6 +524,17 @@ export const handlers = [
     if (list.manifests.length === 1) headers.ETag = `"${list.manifests[0]!.digest}"`;
     return HttpResponse.json(list, { headers });
   }),
+
+  // Browsing a version (#1446): its layers, a layer's entries and files, the merged view of an
+  // image and what it hides, and the version whole (src/mocks/browse.ts; browseRoute).
+  get("*/api/v1/repos/:format/:repo/packages/:name/versions/:version/layers", browseRoute("layers")),
+  get("*/api/v1/repos/:format/:repo/packages/:name/versions/:version/layers/:digest", browseRoute("layers/:digest")),
+  get("*/api/v1/repos/:format/:repo/packages/:name/versions/:version/layers/:digest/entries", browseRoute("layers/:digest/entries")),
+  get("*/api/v1/repos/:format/:repo/packages/:name/versions/:version/layers/:digest/file", browseRoute("layers/:digest/file")),
+  get("*/api/v1/repos/:format/:repo/packages/:name/versions/:version/tree", browseRoute("tree")),
+  get("*/api/v1/repos/:format/:repo/packages/:name/versions/:version/tree/file", browseRoute("tree/file")),
+  get("*/api/v1/repos/:format/:repo/packages/:name/versions/:version/hidden", browseRoute("hidden")),
+  get("*/api/v1/repos/:format/:repo/packages/:name/versions/:version/archive", browseRoute("archive")),
 
   get("*/api/v1/repos/:format/:repo/packages/:name/versions/:version/referrers", async ({ params, request }) => {
     const repo = repoOr404(params);

@@ -1,7 +1,7 @@
 // Generated from public/openapi.yaml by scripts/gen-api-types.ts. Do not edit: npm run gen:api.
 
 /** The commit of lajstrom/lajstrom whose /api/v1 these types describe. */
-export const serverApiCommit = "0ad8fa7937f239856e887cb49aa73b277f207671";
+export const serverApiCommit = "4f7d3309cca56e93bfeb37c03fb831c80ae5c57f";
 
 /**
  * components.schemas of the server's openapi.yaml with the UI's proposal; what the proposal adds
@@ -1223,6 +1223,97 @@ export type Schemas = {
     createdAt?: string;
     /** When ingest or reindex last wrote or saw the row. */
     indexedAt: string;
+  };
+  /**
+   * The config and the layers of a variant's manifest (#1446); of an image index asked for without
+   * platform, its manifests instead.
+   */
+  LayerList: {
+    /** The variant, or in an oci repo the platform asked for. */
+    variant: string;
+    /** The manifest's digest, or the index's. */
+    digest: string;
+    mediaType: string;
+    artifactType?: string;
+    config?: Schemas["LayerEntry"];
+    layers?: Schemas["LayerEntry"][];
+    manifests?: Schemas["PlatformEntry"][];
+  };
+  /** A manifest of an image index, with the platform parameter that picks it. */
+  PlatformEntry: {
+    digest: string;
+    mediaType: string;
+    size: number;
+    /** os/arch[/variant] */
+    platform?: string;
+  };
+  /** The config (index -1) or a layer of a manifest. */
+  LayerEntry: {
+    index: number;
+    digest: string;
+    mediaType: string;
+    size: number;
+    /** org.opencontainers.image.title, when the layer has one. */
+    title?: string;
+    /** The kind Lajstrom reads the layer as; null for a blob served whole only. */
+    archive: "tar" | "tar+gzip" | "tar+zstd" | null;
+  };
+  /** A page of an archive layer's entries (#1446). */
+  EntryList: {
+    entries: Schemas["LayerFile"][];
+    /** The cursor of the next page; absent on the last. */
+    next?: string;
+    /**
+     * The browse limit the pass reached (maxUnpacked, maxRatio, maxEntries, maxHeader); the page
+     * has no next then.
+     */
+    truncated?: string;
+  };
+  /** One entry of an archive layer, as the archive stores it. */
+  LayerFile: {
+    index: number;
+    /** As stored: never cleaned. */
+    path: string;
+    type: "file" | "dir" | "symlink" | "hardlink" | "char" | "block" | "fifo" | "other";
+    size: number;
+    mode: number;
+    mtime: string;
+    uid: number;
+    gid: number;
+    linkTarget?: string;
+    whiteout?: "file" | "opaque";
+  };
+  /** A page of the merged view of an image (#1446). */
+  TreeList: {
+    entries: Schemas["TreeEntry"][];
+    next?: string;
+    /** The browse limit a pass over a layer reached; the view is of what was read. */
+    truncated?: string;
+  };
+  /** A path of the merged view, the layer it comes from and its entry there. */
+  TreeEntry: Schemas["LayerFile"] & {
+    /** The path as the image shows it. */
+    name: string;
+    layer: number;
+  };
+  /** A page of what the layers of an image hold that its merged view hides (#1446). */
+  HiddenList: {
+    hidden: Schemas["HiddenEntry"][];
+    next?: string;
+    truncated?: string;
+  };
+  /** A path of a layer that the merged view hides. */
+  HiddenEntry: {
+    path: string;
+    /** The layer that holds it. */
+    layer: number;
+    /** The layer that hides it. */
+    hiddenBy: number;
+    how: "whiteout" | "opaque" | "replaced";
+    /** Its index in its layer: ?entry= of …/layers/{digest}/file. */
+    entry: number;
+    type: string;
+    size: number;
   };
   /** The manifests of a version's variants, read from the registry. */
   ManifestList: {

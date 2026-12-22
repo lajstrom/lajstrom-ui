@@ -20,6 +20,7 @@ import { formatBytes, formatNumber, pluralize, shortDigest } from "@/lib/format"
 import { connectFor, formatSpec, snippetContext, type FormatSpec } from "@/lib/formats";
 import { facetParam, variantShort } from "@/lib/variants";
 
+import { OpenImageCard } from "./image";
 import { rawLevel } from "./raw-tree";
 
 import { KindBadge, KindEmpty, KindSummary, MembersCard } from "./repo-kinds";
@@ -171,7 +172,10 @@ export function RepoPage() {
       ) : tab === "settings" && canManage ? (
         <RepoSettings repo={r} />
       ) : (
-        <PackagesTab repo={r} spec={spec} search={search} setSearch={setSearch} />
+        <>
+          {r.format === "oci" && r.kind !== "group" ? <OpenImageCard repo={r} /> : null}
+          <PackagesTab repo={r} spec={spec} search={search} setSearch={setSearch} />
+        </>
       )}
     </>
   );
