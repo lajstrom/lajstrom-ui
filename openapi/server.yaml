@@ -1,4 +1,4 @@
-# Vendored from lajstrom/lajstrom@69b9687c2c059caf7e44de4c4488bf4968d14933 (v0.0.1-1255-g69b9687), internal/api/openapi.yaml. Do not edit:
+# Vendored from lajstrom/lajstrom@d62646b51ce350be8f2f718b8f50deacf57184ef (v0.0.1-1257-gd62646b), internal/api/openapi.yaml. Do not edit:
 # npm run update:openapi -- <ref> replaces it and regenerates public/openapi.yaml and src/api/openapi.gen.ts.
 openapi: 3.1.0
 info:
@@ -747,7 +747,7 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409":
-          description: The layer is not an archive Lajstrom reads, or not one of its kind; for a file, the entry is a symlink, a directory or a device; code CONFLICT.
+          description: The layer is not an archive Lajstrom reads, or not one of its kind; for a file, the entry is a symlink, a directory or a device, or a zip entry encrypted or compressed with a method Lajstrom does not read; code CONFLICT.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -818,7 +818,7 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409":
-          description: The layer is not an archive Lajstrom reads, or not one of its kind; for a file, the entry is a symlink, a directory or a device; code CONFLICT.
+          description: The layer is not an archive Lajstrom reads, or not one of its kind; for a file, the entry is a symlink, a directory or a device, or a zip entry encrypted or compressed with a method Lajstrom does not read; code CONFLICT.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -878,7 +878,7 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409":
-          description: A layer is not an archive Lajstrom reads; for a file, the path is a symlink, a directory or a device in the image; code CONFLICT.
+          description: A layer is not an archive Lajstrom reads; for a file, the path is a symlink, a directory or a device in the image, or a zip entry encrypted or compressed with a method Lajstrom does not read; code CONFLICT.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -936,7 +936,7 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409":
-          description: A layer is not an archive Lajstrom reads; for a file, the path is a symlink, a directory or a device in the image; code CONFLICT.
+          description: A layer is not an archive Lajstrom reads; for a file, the path is a symlink, a directory or a device in the image, or a zip entry encrypted or compressed with a method Lajstrom does not read; code CONFLICT.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -987,7 +987,7 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
         "409":
-          description: A layer is not an archive Lajstrom reads; for a file, the path is a symlink, a directory or a device in the image; code CONFLICT.
+          description: A layer is not an archive Lajstrom reads; for a file, the path is a symlink, a directory or a device in the image, or a zip entry encrypted or compressed with a method Lajstrom does not read; code CONFLICT.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}
@@ -4319,7 +4319,7 @@ components:
         archive:
           description: The kind Lajstrom reads the layer as; null for a blob served whole only.
           type: [string, "null"]
-          enum: [tar, tar+gzip, tar+zstd, null]
+          enum: [tar, tar+gzip, tar+zstd, zip, null]
     EntryList:
       description: A page of an archive layer's entries (#1446).
       type: object

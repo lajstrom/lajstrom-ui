@@ -1,7 +1,7 @@
 // Generated from public/openapi.yaml by scripts/gen-api-types.ts. Do not edit: npm run gen:api.
 
 /** The commit of lajstrom/lajstrom whose /api/v1 these types describe. */
-export const serverApiCommit = "69b9687c2c059caf7e44de4c4488bf4968d14933";
+export const serverApiCommit = "d62646b51ce350be8f2f718b8f50deacf57184ef";
 
 /**
  * components.schemas of the server's openapi.yaml with the UI's proposal; what the proposal adds
@@ -1256,7 +1256,7 @@ export type Schemas = {
     /** org.opencontainers.image.title, when the layer has one. */
     title?: string;
     /** The kind Lajstrom reads the layer as; null for a blob served whole only. */
-    archive: "tar" | "tar+gzip" | "tar+zstd" | null;
+    archive: "tar" | "tar+gzip" | "tar+zstd" | "zip" | null;
   };
   /** A page of an archive layer's entries (#1446). */
   EntryList: {

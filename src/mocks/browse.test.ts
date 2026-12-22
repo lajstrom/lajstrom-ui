@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { browse, entryBytes, hiddenPage, merge, treePage } from "./browse";
+import { browse, entryBytes, hiddenPage, kindOf, merge, treePage } from "./browse";
 
 const noManifests = () => null;
 
@@ -41,5 +41,32 @@ describe("mock browsing", () => {
     expect(browse("oci", "internal", "acme/web", "multi", null, "linux/arm64", noManifests)).toHaveProperty("layers");
     expect(browse("oci", "internal", "acme/web", "multi", null, "windows/amd64", noManifests)).toMatchObject({ error: 404 });
     expect(browse("oci", "internal", "acme/other", "1.4.0", null, null, noManifests)).toMatchObject({ error: 404 });
+  });
+  it("reads a layer's kind as the server does: the media type, then the title", () => {
+    expect(kindOf("application/vnd.lajstrom.pypi.wheel.v1+zip", "x-1.0-py3-none-any.whl")).toBe("zip");
+    expect(kindOf("application/vnd.lajstrom.maven.artifact.v1", "app-1.0.jar")).toBe("zip");
+    expect(kindOf("application/vnd.lajstrom.maven.artifact.v1", "app-1.0.pom")).toBeNull();
+    expect(kindOf("application/vnd.lajstrom.npm.tarball.v1.tar+gzip", "x-1.0.tgz")).toBe("tar+gzip");
+    expect(kindOf("application/vnd.lajstrom.raw.file.v1", "dist/x.TAR.ZST")).toBe("tar+zstd");
+    expect(kindOf("application/vnd.oci.image.layer.v1.tar+gzip+encrypted")).toBe("tar+gzip");
+    expect(kindOf("application/vnd.lajstrom.deb.package.v1", "x.deb")).toBeNull();
+  });
+  it("lists a wheel's files", () => {
+    const manifests = () => ({
+      manifests: [
+        {
+          variant: "py3-none-any",
+          digest: "sha256:m",
+          mediaType: "application/vnd.oci.image.manifest.v1+json",
+          size: 1,
+          manifest: { layers: [{ digest: "sha256:w", mediaType: "application/vnd.lajstrom.pypi.wheel.v1+zip", annotations: { "org.opencontainers.image.title": "requests-2.0-py3-none-any.whl" } }] },
+        },
+      ],
+    });
+    const b = browse("pypi", "internal", "requests", "2.0", null, null, manifests as never);
+    if (!("layers" in b)) throw new Error("no layers");
+    expect(b.list.layers?.[0]?.archive).toBe("zip");
+    expect(b.layers[0]!.entries.map((e) => e.path)).toEqual(["requests/__init__.py", "requests-2.0.dist-info/METADATA", "requests-2.0.dist-info/RECORD"]);
+    expect(entryBytes(b.layers, "sha256:w", null, "requests-2.0.dist-info/METADATA")).toContain("Version: 2.0");
   });
 });
