@@ -253,6 +253,15 @@ export async function sendChange<T = undefined>(req: ChangeRequest): Promise<Tag
   return { data: (res.status === 204 ? undefined : await res.json()) as T, etag: res.headers.get("ETag") };
 }
 
+/** A GET of bytes that the server may answer 202 Accepted for, work it does in the background (a
+ * layer's table of contents, docs/api.md, Browse a version): the bytes, or the seconds of its
+ * Retry-After. */
+export async function apiGetBytesOrAccepted(path: string, query?: Query, signal?: AbortSignal): Promise<{ bytes: Uint8Array } | { accepted: number }> {
+  const res = await request("GET", path, { query, signal });
+  if (res.status === 202) return { accepted: Number(res.headers.get("Retry-After")) || 5 };
+  return { bytes: new Uint8Array(await res.arrayBuffer()) };
+}
+
 /** A GET of a document whose bytes count, such as the access report, which a review names by
  * their sha256: the bytes as the server sent them. */
 export async function apiGetBytes(path: string, query?: Query, signal?: AbortSignal): Promise<Uint8Array> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { browse, entryBytes, hiddenPage, kindOf, merge, treePage } from "./browse";
+import { BIG_READ_MS, browse, entryBytes, hiddenPage, kindOf, merge, stillReading, treePage } from "./browse";
 
 const noManifests = () => null;
 
@@ -68,5 +68,16 @@ describe("mock browsing", () => {
     expect(b.list.layers?.[0]?.archive).toBe("zip");
     expect(b.layers[0]!.entries.map((e) => e.path)).toEqual(["requests/__init__.py", "requests-2.0.dist-info/METADATA", "requests-2.0.dist-info/RECORD"]);
     expect(entryBytes(b.layers, "sha256:w", null, "requests-2.0.dist-info/METADATA")).toContain("Version: 2.0");
+  });
+});
+
+describe("mock browsing of a large layer", () => {
+  it("reads a table of contents in the background for a while, from its first request", () => {
+    expect(stillReading("k", 1000)).toBe(4);
+    expect(stillReading("k", 3500)).toBe(2);
+    expect(stillReading("k", 1000 + BIG_READ_MS)).toBeNull();
+    expect(stillReading("other", 1000 + BIG_READ_MS)).toBe(4);
+    const b = browse("oci", "internal", "acme/web", "big", null, null, () => null);
+    expect("big" in b && b.big).toBe(true);
   });
 });

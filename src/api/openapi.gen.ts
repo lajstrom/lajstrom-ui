@@ -1,7 +1,7 @@
 // Generated from public/openapi.yaml by scripts/gen-api-types.ts. Do not edit: npm run gen:api.
 
 /** The commit of lajstrom/lajstrom whose /api/v1 these types describe. */
-export const serverApiCommit = "d62646b51ce350be8f2f718b8f50deacf57184ef";
+export const serverApiCommit = "847e25309ccdabbdd5b17ed9fb4e1623bb82b890";
 
 /**
  * components.schemas of the server's openapi.yaml with the UI's proposal; what the proposal adds
@@ -608,9 +608,9 @@ export type Schemas = {
      */
     ownerDisabled?: boolean;
     /**
-     * Proposed: An OIDC user's groups that count now, from its latest login (docs/spec/rbac.md §8),
-     * as whoami answers the caller's; absent for a local user. The admin sees through which groups
-     * a user reaches a repo (lajstrom/lajstrom#69).
+     * The user's groups that count now, from its identity's latest OIDC login (docs/spec/rbac.md
+     * §8), as whoami answers the caller its own: through which groups a group's bindings reach the
+     * user. Absent when none counts. They move no revision.
      */
     groups?: string[];
   };
@@ -738,14 +738,23 @@ export type Schemas = {
     mask: string;
   };
   CIPolicyList: {
-    policies: Schemas["CIPolicy"][];
     /**
-     * Proposed: The issuers of the server's auth.ci.issuers, in its order: the names a policy's
-     * issuer may take, and the platform of each, whose claims a policy may name (docs/spec/rbac.md
-     * §11). The UI offers them in the form of a policy, and the claims of the platform
-     * (lajstrom/lajstrom#937).
+     * The issuers of the server's auth.ci.issuers, in its order: the names a policy's issuer may
+     * take, and the platform of each, whose claims a policy may name (docs/spec/rbac.md §11). Their
+     * URLs, audiences and CA files stay out.
      */
-    issuers?: Schemas["CIIssuer"][];
+    issuers: Schemas["CIIssuer"][];
+    policies: Schemas["CIPolicy"][];
+  };
+  /** An issuer of auth.ci.issuers, as a policy names it. */
+  CIIssuer: {
+    /**
+     * The issuer's name: a policy's issuer, and the <issuer> of the principal
+     * ci:<issuer>/<project>.
+     */
+    name: string;
+    /** The CI platform of its tokens. */
+    platform: "github" | "gitlab";
   };
   Binding: {
     id: number;
@@ -1694,15 +1703,5 @@ export type Schemas = {
     deliveries: Schemas["Delivery"][];
     /** The cursor of the next page; absent on the last. */
     next?: string;
-  };
-  /** Proposed: An issuer of auth.ci.issuers, as a policy names it. */
-  CIIssuer: {
-    /**
-     * The issuer's name: a policy's issuer, and the <issuer> of the principal
-     * ci:<issuer>/<project>.
-     */
-    name: string;
-    /** The CI platform of its tokens. */
-    platform: "github" | "gitlab";
   };
 };

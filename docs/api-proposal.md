@@ -1,9 +1,10 @@
 # Proposal: what the web UI reads from `/api/v1` that the server does not answer yet
 
-- Status: the server answers all of it but an OIDC user's groups (§2.8) and the issuers of the
-  CI trust policies (§2.9), since lajstrom/lajstrom@6c5bf5c, in the shapes its
-  `internal/api/openapi.yaml` gives, which are the contract (lajstrom/lajstrom-ui#2). Each part
-  was an issue labelled `contract` in lajstrom/lajstrom, named below.
+- Status: the server answers all of it, in the shapes its `internal/api/openapi.yaml` gives,
+  which are the contract (lajstrom/lajstrom-ui#2): the last parts, an OIDC user's groups (§2.8),
+  the issuers of the CI trust policies (§2.9) and `ETag` and `If-Match` across origins, since
+  lajstrom/lajstrom#1483. Each part was an issue labelled `contract` in lajstrom/lajstrom, named
+  below. `openapi/proposed.yaml` proposes nothing now; it stays for what the UI needs next.
 - Shapes: [`openapi/proposed.yaml`](../openapi/proposed.yaml), additions to the server's OpenAPI
   description. `npm run gen:api` merges the two into [`public/openapi.yaml`](../public/openapi.yaml),
   where each addition is marked `x-lajstrom-status: proposed`: the API page of the demo shows it.
@@ -33,16 +34,16 @@ not parse.
 | Search | lajstrom/lajstrom#956 | `GET /api/v1/search`, `SearchResult` | No `total`: pages with `next`; a file hit is `matched: "file"` with `file` |
 | The registries, their capabilities and health | lajstrom/lajstrom#952, lajstrom/lajstrom#953 | `GET /api/v1/registries`, `Registry` | `vendor` for `product`; four support tiers with `hosted`; capabilities null before a probe; the status is the answering replica's, with its circuit breaker |
 | Every token, for the admin | lajstrom/lajstrom#959 | `GET /api/v1/tokens` | |
-| An OIDC user's kind and groups | none yet; OIDC is lajstrom/lajstrom#69 | `User.kind` `oidc` | `groups` is still proposed (§2.8) |
+| An OIDC user's kind and groups | lajstrom/lajstrom#1483; OIDC is lajstrom/lajstrom#69 | `User.kind` `oidc`, `User.groups` | `groups` is left out when none counts, not only for a local user (§2.8) |
 
-### 2.8 An OIDC user
+### 2.8 An OIDC user (answered: lajstrom/lajstrom#1483)
 
 The server makes a user of `kind` `oidc` at the first OIDC login of an identity (rbac.md §8).
 Its groups, those of its latest login that count now, are in whoami for the caller and nowhere
 for the admin, who binds groups and should see which users a group's bindings reach: the user
 resource gets `groups`, absent for a local user, as whoami has it.
 
-### 2.9 The issuers of the CI trust policies
+### 2.9 The issuers of the CI trust policies (answered: lajstrom/lajstrom#1483)
 
 A CI trust policy names an issuer of the server's `auth.ci.issuers`, and may name only the claims
 of that issuer's platform, GitHub's or GitLab's (rbac.md §11). `GET /api/v1/ci/policies` lists the
@@ -53,11 +54,11 @@ issuer URLs, audiences and CA files stay out). Without it the UI offers the issu
 policies use, takes the platform from the ids their claims name, and else lets the person pick
 the platform of the hints; the server refuses a wrong issuer or claim with `400` naming it.
 
-One thing outside the description: a UI on another origin than the server's (`server.corsOrigins`)
-cannot read an `ETag`, nor send `If-Match`, because the server's CORS answers expose and allow
-neither. It then changes a policy without a condition, and cannot approve one at all, since an
-approval requires `If-Match`. `Access-Control-Expose-Headers` would need `ETag`, and
-`Access-Control-Allow-Headers` `If-Match`.
+One thing outside the description, answered too (lajstrom/lajstrom#1483): a UI on another origin
+than the server's (`server.corsOrigins`) could neither read an `ETag` nor send `If-Match`, as the
+server's CORS answers exposed and allowed neither; it changed a policy without a condition, and
+could not approve one at all. The CORS answers to a listed origin now expose `ETag` and allow
+`If-Match`.
 
 ## 3. Conventions
 
