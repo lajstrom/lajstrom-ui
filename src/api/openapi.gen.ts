@@ -1,7 +1,7 @@
 // Generated from public/openapi.yaml by scripts/gen-api-types.ts. Do not edit: npm run gen:api.
 
 /** The commit of lajstrom/lajstrom whose /api/v1 these types describe. */
-export const serverApiCommit = "4f7d3309cca56e93bfeb37c03fb831c80ae5c57f";
+export const serverApiCommit = "69b9687c2c059caf7e44de4c4488bf4968d14933";
 
 /**
  * components.schemas of the server's openapi.yaml with the UI's proposal; what the proposal adds
