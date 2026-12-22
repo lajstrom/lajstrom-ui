@@ -1,4 +1,4 @@
-# Generated from openapi/server.yaml, lajstrom/lajstrom@847e25309ccdabbdd5b17ed9fb4e1623bb82b890, and openapi/proposed.yaml.
+# Generated from openapi/server.yaml, lajstrom/lajstrom@880d3733efb462ae1c1813d9235439cf81b48155, and openapi/proposed.yaml.
 # Do not edit: npm run gen:api.
 openapi: 3.1.0
 info:
